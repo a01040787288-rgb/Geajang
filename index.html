@@ -8,8 +8,9 @@
 *{box-sizing:border-box;margin:0}
 body{background:rgb(211, 207, 195);color:#3a2a1c;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
 canvas{display:block}
-#msg{position:fixed;top:16px;left:16px;right:140px;font-size:17px;line-height:1.5;font-weight:700}
-video{position:fixed;top:12px;right:12px;width:112px;border-radius:8px;transform:scaleX(-1);opacity:.75}
+#msg{position:fixed;top:16px;left:16px;right:16px;font-size:17px;line-height:1.5;font-weight:700}
+video{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);z-index:-1}
+#msg{color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000}
 #bar{position:fixed;bottom:16px;left:0;right:0;text-align:center}
 button{background:#e8862a;color:#1d0f05;border:0;border-radius:8px;padding:12px 20px;font-size:16px;font-weight:700}
 label{color:#fff;display:inline-block;margin:6px;padding:8px 10px;background:#4a382c;border-radius:8px;font-size:13px}label input{display:none}
@@ -78,13 +79,14 @@ function tick(t){requestAnimationFrame(tick);const v=view(),hx=hand.x*VW,hy=hand
   if(p){piece=p;state='held';bites=0;eat.width=heldImg.width;eat.height=heldImg.height;eat.getContext('2d').drawImage(heldImg,0,0);snd.drip(0);say('알 꽉 찬 것 좀 보세요. 입 표시로 가져가요.')}}
  if(state==='held'||state==='mouth'){
   if(!hand.pinch){piece=null;state='plate';say('놓쳤어요. 다시 집어 주세요.')}
-  else{const near=Math.hypot(hx-mouth.x*VW,hy-eh*.2-mouth.y*VH)<eh*.35;
+  else{const near=Math.hypot(hx-mouth.x*VW,hy-mouth.y*VH)<eh*.4;
    if(near&&state==='held'){state='mouth';say('입을 벌렸다 다물면 베어 물어요.')}else if(!near)state='held';
    if(t-drip>900){drip=t;snd.drip(side())}}}
  g.clearRect(0,0,VW,VH);g.drawImage(plate,v.x,v.y,1012*v.k,650*v.k);
  for(const p of pieces)if(p!==piece)g.drawImage(p.img,v.x+p.x*v.k,v.y+p.y*v.k,p.w*v.k,p.h*v.k);
  g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.arc(mouth.x*VW,mouth.y*VH,open?36:28,0,7);g.stroke();
- if(piece&&(state==='held'||state==='mouth'))g.drawImage(eat,hx-ew/2,hy-eh*.65,ew,eh);
+ if(piece&&(state==='held'||state==='mouth'))g.drawImage(eat,hx-ew/2,hy-eh*.3,ew,eh);
+ if(useCam){g.beginPath();g.arc(hx,hy,12,0,7);if(hand.pinch){g.fillStyle='#fff';g.fill()}else g.stroke()}
  crumbs=crumbs.filter(c=>c.t-->0);for(const c of crumbs){c.x+=c.vx;c.y+=c.vy;c.vy+=.35;cube(c)}}
 requestAnimationFrame(tick);
 let useCam=false;
@@ -100,7 +102,7 @@ $('go').onclick=async()=>{A=A||new AudioContext();$('go').disabled=true;say('카
   const face=await M.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:G+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',outputFaceBlendshapes:true});
   const v=$('cam');v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});await v.play();
   useCam=true;hand.pinch=false;$('bar').hidden=true;say('엄지와 검지를 오므려 게를 집어 주세요.');
-  const at=p=>({x:1-p.x,y:p.y});let last=-1;
+  const at=p=>{const k=Math.max(VW/v.videoWidth,VH/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;return{x:((1-p.x)*w-(w-VW)/2)/VW,y:(p.y*h-(h-VH)/2)/VH}};let last=-1;
   (function read(){requestAnimationFrame(read);if(v.currentTime===last)return;last=v.currentTime;const now=performance.now();
    const h=hands.detectForVideo(v,now).landmarks[0];
    if(h){const d=(a,b)=>Math.hypot(h[a].x-h[b].x,h[a].y-h[b].y),r=d(4,8)/d(0,9);hand.pinch=r<(hand.pinch?.65:.4);Object.assign(hand,at({x:(h[4].x+h[8].x)/2,y:(h[4].y+h[8].y)/2}))}else hand.pinch=false;
